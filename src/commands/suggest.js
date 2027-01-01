@@ -10,7 +10,7 @@ module.exports = {
     const config = db.getGuildConfig(interaction.guildId);
     if (!config || (!config.suggestions_channel_id && !config.bugs_channel_id)) {
       return interaction.reply({
-        content: 'Suggestions are not configured on this server yet. An admin needs to run `/setup config`.',
+        content: 'Suggestions are not configured on this server yet. An admin needs to run `/setup`.',
         flags: MessageFlags.Ephemeral,
       });
     }

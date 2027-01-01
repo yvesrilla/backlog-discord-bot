@@ -2,12 +2,15 @@ const { Collection } = require('discord.js');
 
 const commandModules = [
   require('./setup'),
+  require('./settings'),
   require('./suggest'),
   require('./bug'),
   require('./triage'),
   require('./duplicate'),
   require('./search'),
   require('./top'),
+  require('./help'),
+  require('./botbug'),
 ];
 
 function loadCommands() {

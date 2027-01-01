@@ -52,12 +52,12 @@ module.exports = {
 
     const lines = matches.map(({ item, score }) => {
       const statusInfo = STATUSES[item.status] || STATUSES.open;
-      const icon = item.type === 'bug' ? '🐛' : '💡';
+      const icon = item.type === 'bug' ? '[Bug]' : '[Suggestion]';
       const link = itemJumpUrl(item);
       const titleText = link
         ? `[#${item.issue_number} ${item.title}](${link})`
         : `#${item.issue_number} ${item.title}`;
-      return `${icon} ${titleText} — ${statusInfo.emoji} ${statusInfo.label} • ▲ ${item.upvotes} (${Math.round(score * 100)}% match)`;
+      return `${icon} ${titleText} - ${statusInfo.label} • +${item.upvotes} (${Math.round(score * 100)}% match)`;
     });
 
     const embed = new EmbedBuilder()

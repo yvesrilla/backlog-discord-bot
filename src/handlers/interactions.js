@@ -5,19 +5,66 @@ const {
   buildDuplicatePrompt,
   buildItemComponents,
   buildItemEmbed,
+  buildTriageCardPayload,
   itemJumpUrl,
 } = require('../embeds');
 const { findSimilarItems } = require('../similarity');
-const { publishNewItem, resolveAuthorDisplay } = require('../services/publisher');
+const {
+  isStaff,
+  notifyStatusUpdate,
+  publishNewItem,
+  refreshItemMessage,
+  resolveAuthorDisplay,
+} = require('../services/publisher');
+const { handleSetupInteraction } = require('../services/setupWizard');
+const { buildBotBugEmbed, resolveBotOwner } = require('../commands/botbug');
+const { botOwnerUsername } = require('../config');
 
-async function handleModalSubmit(interaction, { client, db }) {
+async function handleBotBugModal(interaction, { client }) {
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+
+  const summary = interaction.fields.getTextInputValue('summary').trim();
+  const details = interaction.fields.getTextInputValue('details').trim();
+
+  const owner = await resolveBotOwner(client);
+  if (!owner) {
+    return interaction.editReply(
+      `Could not locate the bot owner (@${botOwnerUsername}) to deliver your report.`
+    );
+  }
+
+  try {
+    const embed = buildBotBugEmbed({
+      summary,
+      details,
+      user: interaction.user,
+      guild: interaction.guild,
+      channelId: interaction.channelId,
+    });
+    await owner.send({ embeds: [embed] });
+    return interaction.editReply(
+      `Thanks! Your bot bug report has been sent to the developer.`
+    );
+  } catch {
+    return interaction.editReply(
+      `Could not DM the developer (their DMs may be closed).`
+    );
+  }
+}
+
+async function handleModalSubmit(interaction, context) {
+  if (interaction.customId === 'modal:botbug') {
+    return handleBotBugModal(interaction, context);
+  }
   if (!interaction.customId.startsWith('modal:submit:')) return;
+
+  const { client, db } = context;
 
   const type = interaction.customId.endsWith(':bug') ? 'bug' : 'suggestion';
   const config = db.getGuildConfig(interaction.guildId);
   if (!config) {
     return interaction.reply({
-      content: 'Server is not configured yet. Ask an admin to run `/setup config`.',
+      content: 'Server is not configured yet. Ask an admin to run `/setup`.',
       flags: MessageFlags.Ephemeral,
     });
   }
@@ -84,7 +131,7 @@ async function handleModalSubmit(interaction, { client, db }) {
     });
     const jumpUrl = itemJumpUrl(item);
     return interaction.editReply(
-      `Submitted **#${item.issue_number} — ${item.title}**!${jumpUrl ? `\nView it here: ${jumpUrl}` : ''}`
+      `Submitted **#${item.issue_number} - ${item.title}**!${jumpUrl ? `\nView it here: ${jumpUrl}` : ''}`
     );
   } catch (err) {
     return interaction.editReply(`Failed to post item: ${err.message}`);
@@ -130,7 +177,7 @@ async function handleDuplicateButton(interaction, { client, db }) {
     const jumpUrl = itemJumpUrl(updated);
     return interaction.update({
       content:
-        `Added your vote and subscribed you to updates on **#${updated.issue_number} — ${updated.title}** (now ▲ ${updated.upvotes}).` +
+        `Added your vote and subscribed you to updates on **#${updated.issue_number} - ${updated.title}** (now +${updated.upvotes}).` +
         (jumpUrl ? `\n${jumpUrl}` : ''),
       embeds: [],
       components: [],
@@ -168,7 +215,7 @@ async function handleDuplicateButton(interaction, { client, db }) {
       });
       const jumpUrl = itemJumpUrl(item);
       return interaction.editReply({
-        content: `Submitted **#${item.issue_number} — ${item.title}**!${jumpUrl ? `\nView it here: ${jumpUrl}` : ''}`,
+        content: `Submitted **#${item.issue_number} - ${item.title}**!${jumpUrl ? `\nView it here: ${jumpUrl}` : ''}`,
         embeds: [],
         components: [],
       });
@@ -226,11 +273,62 @@ async function handleItemButton(interaction, { client, db }) {
 
     return interaction.followUp({
       content: subscribed
-        ? `🔔 Subscribed! You will be notified when **#${updated.issue_number}** changes status.`
-        : `🔕 Unsubscribed from **#${updated.issue_number}**.`,
+        ? `Subscribed! You will be notified when **#${updated.issue_number}** changes status.`
+        : `Unsubscribed from **#${updated.issue_number}**.`,
       flags: MessageFlags.Ephemeral,
     });
   }
+}
+
+async function handleTriageSelect(interaction, { client, db }) {
+  const parts = interaction.customId.split(':');
+  // triage:status:<itemId>
+  if (parts[1] !== 'status') return;
+
+  const itemId = Number(parts[2]);
+  if (!Number.isInteger(itemId)) return;
+
+  const config = db.getGuildConfig(interaction.guildId);
+  if (!isStaff(interaction.member, config)) {
+    return interaction.reply({
+      content: 'You need the **Administrator** permission or the configured Triage Role to triage items.',
+      flags: MessageFlags.Ephemeral,
+    });
+  }
+
+  const existing = db.getItemById(itemId);
+  if (!existing || existing.guild_id !== interaction.guildId) {
+    return interaction.reply({
+      content: 'This item could not be found in the database.',
+      flags: MessageFlags.Ephemeral,
+    });
+  }
+
+  const newStatus = interaction.values?.[0];
+  if (!newStatus) return;
+
+  await interaction.deferUpdate();
+
+  const updated = db.updateStatus(interaction.guildId, existing.issue_number, {
+    status: newStatus,
+    note: existing.status_note || null,
+  });
+  const authorDisplay = await resolveAuthorDisplay(client, interaction.guild, updated.author_id);
+
+  await refreshItemMessage(client, interaction.guild, updated);
+  await notifyStatusUpdate({
+    client,
+    db,
+    guild: interaction.guild,
+    config,
+    item: updated,
+    oldStatus: existing.status,
+    actorId: interaction.user.id,
+  });
+
+  return interaction.editReply(
+    buildTriageCardPayload(updated, authorDisplay, { triagedById: interaction.user.id })
+  );
 }
 
 async function handleInteraction(interaction, context) {
@@ -254,7 +352,22 @@ async function handleInteraction(interaction, context) {
     return;
   }
 
+  if (interaction.isAnySelectMenu()) {
+    if (interaction.customId.startsWith('setup:')) {
+      await handleSetupInteraction(interaction, context);
+      return;
+    }
+    if (interaction.customId.startsWith('triage:')) {
+      await handleTriageSelect(interaction, context);
+    }
+    return;
+  }
+
   if (interaction.isButton()) {
+    if (interaction.customId.startsWith('setup:')) {
+      await handleSetupInteraction(interaction, context);
+      return;
+    }
     if (interaction.customId.startsWith('dup:')) {
       await handleDuplicateButton(interaction, context);
       return;

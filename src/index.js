@@ -13,13 +13,14 @@ async function main() {
   const db = await TriageDatabase.create(config.dbPath);
   const commands = loadCommands();
 
-  // Only Guilds intent is needed — slash commands, modals, buttons, and forum posts
+  // Only Guilds intent is needed - slash commands, modals, buttons, and forum posts
   // work without any privileged intents!
   const client = new Client({
     intents: [GatewayIntentBits.Guilds],
   });
 
   client.once(Events.ClientReady, (readyClient) => {
+    readyClient.user.setPresence({ status: 'idle', activities: [] });
     console.log(`Backlog logged in as ${readyClient.user.tag} (${readyClient.guilds.cache.size} guilds)`);
   });
 
@@ -34,9 +35,9 @@ async function main() {
       };
       if (interaction.isRepliable()) {
         if (interaction.replied || interaction.deferred) {
-          await interaction.followUp(replyPayload).catch(() => {});
+          await interaction.followUp(replyPayload).catch(() => { });
         } else {
-          await interaction.reply(replyPayload).catch(() => {});
+          await interaction.reply(replyPayload).catch(() => { });
         }
       }
     }

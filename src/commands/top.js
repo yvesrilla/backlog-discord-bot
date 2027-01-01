@@ -3,7 +3,7 @@ const { STATUSES } = require('../config');
 const { itemJumpUrl } = require('../embeds');
 
 const STATUS_CHOICES = Object.entries(STATUSES).map(([value, meta]) => ({
-  name: `${meta.emoji} ${meta.label}`,
+  name: meta.label,
   value,
 }));
 
@@ -38,13 +38,13 @@ module.exports = {
 
     const lines = topItems.map((item, idx) => {
       const statusInfo = STATUSES[item.status] || STATUSES.open;
-      const icon = item.type === 'bug' ? '🐛' : '💡';
+      const icon = item.type === 'bug' ? '[Bug]' : '[Suggestion]';
       const link = itemJumpUrl(item);
       const titleText = link
         ? `[#${item.issue_number} ${item.title}](${link})`
         : `#${item.issue_number} ${item.title}`;
-      const scoreLabel = item.type === 'bug' ? `➕ ${item.upvotes}` : `Net ${item.score >= 0 ? `+${item.score}` : item.score} (▲ ${item.upvotes})`;
-      return `**${idx + 1}.** ${icon} ${titleText}\n   ${statusInfo.emoji} ${statusInfo.label} • ${scoreLabel}`;
+      const scoreLabel = item.type === 'bug' ? `+${item.upvotes}` : `Net ${item.score >= 0 ? `+${item.score}` : item.score} (+${item.upvotes})`;
+      return `**${idx + 1}.** ${icon} ${titleText}\n   ${statusInfo.label} • ${scoreLabel}`;
     });
 
     const heading =

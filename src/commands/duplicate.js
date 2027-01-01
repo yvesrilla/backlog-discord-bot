@@ -49,7 +49,7 @@ module.exports = {
     const config = db.getGuildConfig(interaction.guildId);
     if (!isStaff(interaction.member, config)) {
       return interaction.reply({
-        content: 'You need `Manage Messages`, `Manage Server`, or the configured Triage Role to merge duplicates.',
+        content: 'You need the **Administrator** permission or the configured Triage Role to merge duplicates.',
         flags: MessageFlags.Ephemeral,
       });
     }

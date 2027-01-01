@@ -8,7 +8,7 @@ const {
 
 const STATUS_CHOICES = Object.entries(STATUSES)
   .filter(([key]) => key !== 'duplicate')
-  .map(([value, meta]) => ({ name: `${meta.emoji} ${meta.label}`, value }));
+  .map(([value, meta]) => ({ name: meta.label, value }));
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -60,7 +60,7 @@ module.exports = {
     const config = db.getGuildConfig(interaction.guildId);
     if (!isStaff(interaction.member, config)) {
       return interaction.reply({
-        content: 'You need `Manage Messages`, `Manage Server`, or the configured Triage Role to use `/triage`.',
+        content: 'You need the **Administrator** permission or the configured Triage Role to use `/triage`.',
         flags: MessageFlags.Ephemeral,
       });
     }
@@ -96,7 +96,7 @@ module.exports = {
 
     const statusInfo = STATUSES[newStatus];
     return interaction.reply({
-      content: `Updated **#${issueNumber}** to **${statusInfo.emoji} ${statusInfo.label}** and notified subscribers.`,
+      content: `Updated **#${issueNumber}** to **${statusInfo.label}** and notified subscribers.`,
       flags: MessageFlags.Ephemeral,
     });
   },

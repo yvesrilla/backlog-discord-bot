@@ -4,6 +4,7 @@ const {
   ButtonStyle,
   EmbedBuilder,
   ModalBuilder,
+  StringSelectMenuBuilder,
   TextInputBuilder,
   TextInputStyle,
 } = require('discord.js');
@@ -17,11 +18,11 @@ function itemJumpUrl(item) {
 function buildItemEmbed(item, authorDisplay = null) {
   const statusInfo = STATUSES[item.status] || STATUSES.open;
   const isBug = item.type === 'bug';
-  const typeTag = isBug ? '🐛 Bug Report' : '💡 Suggestion';
+  const typeTag = isBug ? 'Bug Report' : 'Suggestion';
 
   const embed = new EmbedBuilder()
     .setColor(statusInfo.color)
-    .setTitle(`#${item.issue_number} — ${item.title}`.slice(0, 256))
+    .setTitle(`#${item.issue_number} - ${item.title}`.slice(0, 256))
     .setDescription(item.description.slice(0, 4000))
     .addFields(
       {
@@ -31,14 +32,14 @@ function buildItemEmbed(item, authorDisplay = null) {
       },
       {
         name: 'Status',
-        value: `${statusInfo.emoji} ${statusInfo.label}`,
+        value: statusInfo.label,
         inline: true,
       },
       {
         name: isBug ? 'Confirmations' : 'Score',
         value: isBug
-          ? `➕ ${item.upvotes}`
-          : `▲ ${item.upvotes} / ▼ ${item.downvotes} (Net: ${item.score >= 0 ? `+${item.score}` : item.score})`,
+          ? `+${item.upvotes}`
+          : `+${item.upvotes} / -${item.downvotes} (Net: ${item.score >= 0 ? `+${item.score}` : item.score})`,
         inline: true,
       }
     )
@@ -48,7 +49,7 @@ function buildItemEmbed(item, authorDisplay = null) {
     const sev = SEVERITIES[item.severity.toLowerCase()];
     embed.addFields({
       name: 'Severity',
-      value: sev ? `${sev.emoji} ${sev.label}` : item.severity,
+      value: sev ? sev.label : item.severity,
       inline: true,
     });
   }
@@ -79,7 +80,7 @@ function buildItemEmbed(item, authorDisplay = null) {
 
   const submitterText = authorDisplay ? `${authorDisplay}` : `<@${item.author_id}>`;
   embed.setFooter({
-    text: `Submitted by ${submitterText} • 🔔 ${item.subscribers} subscriber${item.subscribers === 1 ? '' : 's'}`,
+    text: `Submitted by ${submitterText} • ${item.subscribers} subscriber${item.subscribers === 1 ? '' : 's'}`,
   });
 
   return embed;
@@ -96,7 +97,6 @@ function buildItemComponents(item) {
       new ButtonBuilder()
         .setCustomId(`vote:up:${item.id}`)
         .setLabel(`Me Too (${item.upvotes})`)
-        .setEmoji('➕')
         .setStyle(ButtonStyle.Primary)
         .setDisabled(item.status === 'duplicate')
     );
@@ -105,13 +105,11 @@ function buildItemComponents(item) {
       new ButtonBuilder()
         .setCustomId(`vote:up:${item.id}`)
         .setLabel(`Upvote (${item.upvotes})`)
-        .setEmoji('▲')
         .setStyle(ButtonStyle.Success)
         .setDisabled(item.status === 'duplicate'),
       new ButtonBuilder()
         .setCustomId(`vote:down:${item.id}`)
         .setLabel(`Downvote (${item.downvotes})`)
-        .setEmoji('▼')
         .setStyle(ButtonStyle.Secondary)
         .setDisabled(item.status === 'duplicate')
     );
@@ -121,7 +119,6 @@ function buildItemComponents(item) {
     new ButtonBuilder()
       .setCustomId(`sub:toggle:${item.id}`)
       .setLabel(`Notify Me (${item.subscribers})`)
-      .setEmoji('🔔')
       .setStyle(ButtonStyle.Secondary)
       .setDisabled(isClosed)
   );
@@ -136,7 +133,7 @@ function buildDuplicatePrompt(matches, pendingToken, type) {
     const pct = Math.round(score * 100);
     const link = itemJumpUrl(item);
     const titleText = link ? `[#${item.issue_number} ${item.title}](${link})` : `#${item.issue_number} ${item.title}`;
-    return `• ${titleText} — ${statusInfo.emoji} ${statusInfo.label} • ▲ ${item.upvotes} (${pct}% match)`;
+    return `• ${titleText} - ${statusInfo.label} • +${item.upvotes} (${pct}% match)`;
   });
 
   const embed = new EmbedBuilder()
@@ -144,7 +141,7 @@ function buildDuplicatePrompt(matches, pendingToken, type) {
     .setTitle(`Possible Duplicate ${type === 'bug' ? 'Bug Report' : 'Suggestion'} Detected`)
     .setDescription(
       `Found similar existing ${noun} in this server:\n\n${lines.join('\n')}\n\n` +
-        'You can upvote/subscribe to an existing item instead, or post yours anyway if it is distinct.'
+      'You can upvote/subscribe to an existing item instead, or post yours anyway if it is distinct.'
     );
 
   const row = new ActionRowBuilder();
@@ -250,10 +247,130 @@ function buildSubmissionModal(type) {
     );
 }
 
+function buildSubmissionLogEmbed(item, authorDisplay = null) {
+  const isBug = item.type === 'bug';
+  const statusInfo = STATUSES[item.status] || STATUSES.open;
+  const jumpUrl = itemJumpUrl(item);
+
+  const embed = new EmbedBuilder()
+    .setColor(statusInfo.color)
+    .setTitle(
+      `New ${isBug ? 'Bug Report' : 'Suggestion'} Created: #${item.issue_number} - ${item.title}`.slice(0, 256)
+    )
+    .setDescription(item.description.slice(0, 4000))
+    .addFields(
+      { name: 'Issue', value: `#${item.issue_number}`, inline: true },
+      { name: 'Type', value: isBug ? 'Bug Report' : 'Suggestion', inline: true },
+      {
+        name: 'Submitted By',
+        value: authorDisplay ? `<@${item.author_id}> (${authorDisplay})` : `<@${item.author_id}>`,
+        inline: true,
+      }
+    )
+    .setTimestamp(new Date(item.created_at * 1000));
+
+  if (isBug && item.severity) {
+    const sev = SEVERITIES[item.severity.toLowerCase()];
+    embed.addFields({
+      name: 'Severity',
+      value: sev ? sev.label : item.severity,
+      inline: true,
+    });
+  }
+
+  if (item.extra) {
+    embed.addFields({
+      name: isBug ? 'Steps to Reproduce / Context' : 'Category',
+      value: item.extra.slice(0, 1024),
+      inline: false,
+    });
+  }
+
+  if (jumpUrl) {
+    embed.addFields({
+      name: 'Post Link',
+      value: `[Jump to #${item.issue_number}](${jumpUrl})`,
+      inline: false,
+    });
+  }
+
+  return embed;
+}
+
+function buildTriageCardPayload(item, authorDisplay = null, { triagedById = null } = {}) {
+  const isBug = item.type === 'bug';
+  const statusInfo = STATUSES[item.status] || STATUSES.open;
+  const jumpUrl = itemJumpUrl(item);
+
+  const embed = new EmbedBuilder()
+    .setColor(statusInfo.color)
+    .setTitle(`Triage #${item.issue_number} - ${item.title}`.slice(0, 256))
+    .setDescription(item.description.slice(0, 4000))
+    .addFields(
+      { name: 'Type', value: isBug ? 'Bug Report' : 'Suggestion', inline: true },
+      { name: 'Status', value: statusInfo.label, inline: true },
+      {
+        name: 'Submitted By',
+        value: authorDisplay ? `<@${item.author_id}> (${authorDisplay})` : `<@${item.author_id}>`,
+        inline: true,
+      }
+    )
+    .setTimestamp(new Date(item.created_at * 1000));
+
+  if (isBug && item.severity) {
+    const sev = SEVERITIES[item.severity.toLowerCase()];
+    embed.addFields({
+      name: 'Severity',
+      value: sev ? sev.label : item.severity,
+      inline: true,
+    });
+  }
+
+  if (item.extra) {
+    embed.addFields({
+      name: isBug ? 'Steps to Reproduce / Context' : 'Category',
+      value: item.extra.slice(0, 1024),
+      inline: false,
+    });
+  }
+
+  if (jumpUrl) {
+    embed.addFields({
+      name: 'Original Post',
+      value: `[Jump to #${item.issue_number}](${jumpUrl})`,
+      inline: true,
+    });
+  }
+
+  if (triagedById) {
+    embed.setFooter({ text: `Last triaged by user ID ${triagedById}` });
+  }
+
+  const options = Object.entries(STATUSES)
+    .filter(([key]) => key !== 'duplicate')
+    .map(([value, meta]) => ({
+      label: meta.label,
+      value,
+      default: item.status === value,
+    }));
+
+  const select = new StringSelectMenuBuilder()
+    .setCustomId(`triage:status:${item.id}`)
+    .setPlaceholder('Set triage status...')
+    .addOptions(options);
+
+  return {
+    embeds: [embed],
+    components: [new ActionRowBuilder().addComponents(select)],
+  };
+}
+
 module.exports = {
   itemJumpUrl,
   buildItemEmbed,
   buildItemComponents,
   buildDuplicatePrompt,
   buildSubmissionModal,
+  buildSubmissionLogEmbed,
+  buildTriageCardPayload,
 };

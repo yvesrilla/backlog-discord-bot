@@ -76,6 +76,8 @@ class TriageDatabase {
         guild_id TEXT PRIMARY KEY,
         suggestions_channel_id TEXT,
         bugs_channel_id TEXT,
+        submission_log_channel_id TEXT,
+        triage_channel_id TEXT,
         triage_log_channel_id TEXT,
         triage_role_id TEXT,
         auto_thread INTEGER NOT NULL DEFAULT 1,
@@ -134,6 +136,14 @@ class TriageDatabase {
         created_at INTEGER NOT NULL DEFAULT (unixepoch())
       );
     `);
+
+    const cols = this.queryAll('PRAGMA table_info(guild_configs)').map((c) => c.name);
+    if (!cols.includes('submission_log_channel_id')) {
+      this.db.run('ALTER TABLE guild_configs ADD COLUMN submission_log_channel_id TEXT');
+    }
+    if (!cols.includes('triage_channel_id')) {
+      this.db.run('ALTER TABLE guild_configs ADD COLUMN triage_channel_id TEXT');
+    }
   }
 
   close() {
@@ -157,6 +167,14 @@ class TriageDatabase {
         patch.bugs_channel_id !== undefined
           ? patch.bugs_channel_id
           : existing?.bugs_channel_id ?? null,
+      submission_log_channel_id:
+        patch.submission_log_channel_id !== undefined
+          ? patch.submission_log_channel_id
+          : existing?.submission_log_channel_id ?? null,
+      triage_channel_id:
+        patch.triage_channel_id !== undefined
+          ? patch.triage_channel_id
+          : existing?.triage_channel_id ?? null,
       triage_log_channel_id:
         patch.triage_log_channel_id !== undefined
           ? patch.triage_log_channel_id
@@ -178,11 +196,14 @@ class TriageDatabase {
     this.execWrite(
       `INSERT INTO guild_configs (
         guild_id, suggestions_channel_id, bugs_channel_id,
+        submission_log_channel_id, triage_channel_id,
         triage_log_channel_id, triage_role_id, auto_thread, dm_notifications, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, unixepoch())
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, unixepoch())
       ON CONFLICT(guild_id) DO UPDATE SET
         suggestions_channel_id = excluded.suggestions_channel_id,
         bugs_channel_id = excluded.bugs_channel_id,
+        submission_log_channel_id = excluded.submission_log_channel_id,
+        triage_channel_id = excluded.triage_channel_id,
         triage_log_channel_id = excluded.triage_log_channel_id,
         triage_role_id = excluded.triage_role_id,
         auto_thread = excluded.auto_thread,
@@ -192,6 +213,8 @@ class TriageDatabase {
         merged.guild_id,
         merged.suggestions_channel_id,
         merged.bugs_channel_id,
+        merged.submission_log_channel_id,
+        merged.triage_channel_id,
         merged.triage_log_channel_id,
         merged.triage_role_id,
         merged.auto_thread,

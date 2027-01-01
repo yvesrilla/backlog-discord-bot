@@ -1,14 +1,16 @@
 const { ChannelType, EmbedBuilder, PermissionFlagsBits } = require('discord.js');
 const { STATUSES } = require('../config');
-const { buildItemComponents, buildItemEmbed, itemJumpUrl } = require('../embeds');
+const {
+  buildItemComponents,
+  buildItemEmbed,
+  buildSubmissionLogEmbed,
+  buildTriageCardPayload,
+  itemJumpUrl,
+} = require('../embeds');
 
 function isStaff(member, config) {
   if (!member) return false;
-  if (
-    member.permissions.has(PermissionFlagsBits.Administrator) ||
-    member.permissions.has(PermissionFlagsBits.ManageGuild) ||
-    member.permissions.has(PermissionFlagsBits.ManageMessages)
-  ) {
+  if (member.permissions.has(PermissionFlagsBits.Administrator)) {
     return true;
   }
   if (config?.triage_role_id && member.roles?.cache?.has(config.triage_role_id)) {
@@ -38,7 +40,7 @@ async function publishNewItem({ client, db, guild, config, submission }) {
       : config.suggestions_channel_id || config.bugs_channel_id;
 
   if (!targetChannelId) {
-    throw new Error('No target channel configured. Ask an admin to run `/setup config`.');
+    throw new Error('No target channel configured. Ask an admin to run `/setup`.');
   }
 
   const channel = await guild.channels.fetch(targetChannelId);
@@ -96,7 +98,35 @@ async function publishNewItem({ client, db, guild, config, submission }) {
     }
   }
 
-  return db.attachMessageRefs(item.id, { channelId, messageId, threadId });
+  const savedItem = db.attachMessageRefs(item.id, { channelId, messageId, threadId });
+
+  if (config.submission_log_channel_id) {
+    try {
+      const logChannel = await guild.channels.fetch(config.submission_log_channel_id);
+      if (logChannel && logChannel.isTextBased()) {
+        await logChannel.send({ embeds: [buildSubmissionLogEmbed(savedItem, authorDisplay)] });
+      }
+    } catch {
+      // Ignore missing/inaccessible submission log channel
+    }
+  }
+
+  if (config.triage_channel_id) {
+    try {
+      const triageChannel = await guild.channels.fetch(config.triage_channel_id);
+      if (triageChannel && triageChannel.isTextBased()) {
+        const card = buildTriageCardPayload(savedItem, authorDisplay);
+        await triageChannel.send({
+          content: config.triage_role_id ? `<@&${config.triage_role_id}> New item ready for triage:` : undefined,
+          ...card,
+        });
+      }
+    } catch {
+      // Ignore missing/inaccessible triage channel
+    }
+  }
+
+  return savedItem;
 }
 
 async function refreshItemMessage(client, guild, item) {
@@ -118,7 +148,7 @@ async function refreshItemMessage(client, guild, item) {
 
 async function notifyStatusUpdate({ client, db, guild, config, item, oldStatus, actorId }) {
   const statusInfo = STATUSES[item.status] || STATUSES.open;
-  const oldInfo = STATUSES[oldStatus] || { emoji: '', label: oldStatus };
+  const oldInfo = STATUSES[oldStatus] || { label: oldStatus };
   const jumpUrl = itemJumpUrl(item);
 
   // 1. Post update in the item's discussion thread if available
@@ -128,7 +158,7 @@ async function notifyStatusUpdate({ client, db, guild, config, item, oldStatus, 
       if (thread && thread.isTextBased()) {
         const noteLine = item.status_note ? `\n> **Note:** ${item.status_note}` : '';
         await thread.send(
-          `Status updated by <@${actorId}>: **${oldInfo.emoji} ${oldInfo.label}** → **${statusInfo.emoji} ${statusInfo.label}**${noteLine}`
+          `Status updated by <@${actorId}>: **${oldInfo.label}** -> **${statusInfo.label}**${noteLine}`
         );
       }
     } catch {
@@ -143,9 +173,9 @@ async function notifyStatusUpdate({ client, db, guild, config, item, oldStatus, 
       if (logChannel && logChannel.isTextBased()) {
         const logEmbed = new EmbedBuilder()
           .setColor(statusInfo.color)
-          .setTitle(`Triage Update: #${item.issue_number} — ${item.title}`.slice(0, 256))
+          .setTitle(`Triage Update: #${item.issue_number} - ${item.title}`.slice(0, 256))
           .setDescription(
-            `**${oldInfo.label}** → **${statusInfo.emoji} ${statusInfo.label}** by <@${actorId}>` +
+            `**${oldInfo.label}** -> **${statusInfo.label}** by <@${actorId}>` +
               (item.status_note ? `\n**Note:** ${item.status_note}` : '') +
               (jumpUrl ? `\n[Jump to item](${jumpUrl})` : '')
           )
@@ -167,7 +197,7 @@ async function notifyStatusUpdate({ client, db, guild, config, item, oldStatus, 
         const linkText = jumpUrl ? `\nView in **${guild.name}**: ${jumpUrl}` : '';
         const noteText = item.status_note ? `\nStaff note: *${item.status_note}*` : '';
         await user.send(
-          `${statusInfo.emoji} Update on **#${item.issue_number} — ${item.title}** in **${guild.name}**: status changed to **${statusInfo.label}**.${noteText}${linkText}`
+          `Update on **#${item.issue_number} - ${item.title}** in **${guild.name}**: status changed to **${statusInfo.label}**.${noteText}${linkText}`
         );
       } catch {
         // User has DMs disabled or blocked the bot; skip silently.
