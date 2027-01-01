@@ -4,13 +4,13 @@ const { TriageDatabase } = require('./db');
 const { loadCommands } = require('./commands');
 const { handleInteraction } = require('./handlers/interactions');
 
-function main() {
+async function main() {
   if (!config.token) {
     console.error('Missing DISCORD_TOKEN. Copy .env.example to .env and add your bot token.');
     process.exit(1);
   }
 
-  const db = new TriageDatabase(config.dbPath);
+  const db = await TriageDatabase.create(config.dbPath);
   const commands = loadCommands();
 
   // Only Guilds intent is needed — slash commands, modals, buttons, and forum posts

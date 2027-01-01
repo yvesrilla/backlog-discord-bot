@@ -5,8 +5,8 @@ const { TriageDatabase } = require('../src/db');
 describe('TriageDatabase', () => {
   let db;
 
-  beforeEach(() => {
-    db = new TriageDatabase(':memory:');
+  beforeEach(async () => {
+    db = await TriageDatabase.create(':memory:');
   });
 
   afterEach(() => {

@@ -4,9 +4,9 @@
   "description": "Suggestion, feedback, and bug-triage Discord bot with fuzzy duplicate detection and voter notifications",
   "main": "src/index.js",
   "scripts": {
-    "start": "node --no-warnings=ExperimentalWarning src/index.js",
-    "deploy": "node --no-warnings=ExperimentalWarning src/deploy-commands.js",
-    "test": "node --no-warnings=ExperimentalWarning --test test/*.test.js"
+    "start": "node src/index.js",
+    "deploy": "node src/deploy-commands.js",
+    "test": "node --test test/*.test.js"
   },
   "keywords": [
     "discord",
@@ -18,6 +18,7 @@
   "license": "MIT",
   "dependencies": {
     "discord.js": "^14.25.1",
-    "dotenv": "^17.2.3"
+    "dotenv": "^17.2.3",
+    "sql.js": "^1.17.0"
   }
 }
