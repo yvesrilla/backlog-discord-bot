@@ -1,0 +1,23 @@
+{
+  "name": "backlog",
+  "version": "1.0.0",
+  "description": "Suggestion, feedback, and bug-triage Discord bot with fuzzy duplicate detection and voter notifications",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node --no-warnings=ExperimentalWarning src/index.js",
+    "deploy": "node --no-warnings=ExperimentalWarning src/deploy-commands.js",
+    "test": "node --no-warnings=ExperimentalWarning --test test/*.test.js"
+  },
+  "keywords": [
+    "discord",
+    "discord.js",
+    "bug-tracker",
+    "suggestions",
+    "triage"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "discord.js": "^14.25.1",
+    "dotenv": "^17.2.3"
+  }
+}
