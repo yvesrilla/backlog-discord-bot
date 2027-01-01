@@ -65,6 +65,6 @@ module.exports = {
       .setTitle(`Search Results for "${query}"`.slice(0, 256))
       .setDescription(lines.join('\n'));
 
-    return interaction.reply({ embeds: [embed], flags: MessageFlags.Ephemeral });
+    return interaction.reply({ embeds: [embed] });
   },
 };

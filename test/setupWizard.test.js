@@ -40,6 +40,7 @@ test('loadCommands registers help, setup, and settings', () => {
   assert.ok(commands.has('setup'));
   assert.ok(commands.has('settings'));
   assert.ok(commands.has('botbug'));
+  assert.ok(commands.has('invite'));
 
   const setupJson = commands.get('setup').data.toJSON();
   assert.equal(setupJson.options?.length || 0, 0);
@@ -275,5 +276,24 @@ test('botbug modal DMs the bot owner', async () => {
 
   assert.equal(sentMessages.length, 1);
   assert.equal(sentMessages[0].embeds[0].data.title, 'Bot Bug Report: Button froze');
-  assert.match(replies[0], /@mikeeey206/);
+  assert.match(replies[0], /developer/);
+});
+
+test('invite command replies publicly with link button', async () => {
+  const inviteCmd = loadCommands().get('invite');
+  const replies = [];
+  const interaction = {
+    reply: async (payload) => {
+      replies.push(payload);
+      return payload;
+    },
+  };
+  const client = {
+    generateInvite: () => 'https://discord.com/oauth2/authorize?client_id=123&permissions=326417599488&scope=bot+applications.commands',
+  };
+
+  await inviteCmd.execute(interaction, { client });
+  assert.equal(replies.length, 1);
+  assert.equal(replies[0].flags, undefined);
+  assert.equal(replies[0].components[0].toJSON().components[0].url.startsWith('https://discord.com/oauth2/authorize'), true);
 });

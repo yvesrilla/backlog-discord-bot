@@ -97,7 +97,6 @@ module.exports = {
     const statusInfo = STATUSES[newStatus];
     return interaction.reply({
       content: `Updated **#${issueNumber}** to **${statusInfo.label}** and notified subscribers.`,
-      flags: MessageFlags.Ephemeral,
     });
   },
 };

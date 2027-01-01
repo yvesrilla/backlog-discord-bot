@@ -94,8 +94,7 @@ module.exports = {
     });
 
     return interaction.reply({
-      content: `Marked **#${dupNumber}** as duplicate of **#${origNumber}** and merged votes & subscribers (now ▲ ${merged.canonical.upvotes}).`,
-      flags: MessageFlags.Ephemeral,
+      content: `Marked **#${dupNumber}** as duplicate of **#${origNumber}** and merged votes & subscribers (now +${merged.canonical.upvotes}).`,
     });
   },
 };
