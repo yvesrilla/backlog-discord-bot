@@ -297,3 +297,27 @@ test('invite command replies publicly with link button', async () => {
   assert.equal(replies[0].flags, undefined);
   assert.equal(replies[0].components[0].toJSON().components[0].url.startsWith('https://discord.com/oauth2/authorize'), true);
 });
+
+test('ping command replies ephemerally with latency and uptime embed', async () => {
+  const pingCmd = loadCommands().get('ping');
+  const edits = [];
+  const interaction = {
+    reply: async () => {},
+    editReply: async (payload) => {
+      edits.push(payload);
+      return payload;
+    },
+  };
+  const client = {
+    ws: { ping: 42 },
+    uptime: 3665000,
+  };
+
+  await pingCmd.execute(interaction, { client });
+  assert.equal(edits.length, 1);
+  const embed = edits[0].embeds[0].toJSON();
+  assert.equal(embed.title, 'Pong!');
+  assert.equal(embed.fields.find((f) => f.name === 'WebSocket Ping').value, '42ms');
+  assert.equal(embed.fields.find((f) => f.name === 'Uptime').value, '1h 1m 5s');
+});
+

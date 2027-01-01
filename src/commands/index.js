@@ -12,6 +12,7 @@ const commandModules = [
   require('./help'),
   require('./botbug'),
   require('./invite'),
+  require('./ping'),
 ];
 
 function loadCommands() {

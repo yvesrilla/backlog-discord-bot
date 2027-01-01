@@ -26,6 +26,7 @@ module.exports = {
           '`/top` - View top-voted suggestions and most-confirmed bugs',
           '`/botbug` - Report a bug with the Backlog bot itself',
           '`/invite` - Get an invite link for Backlog',
+          '`/ping` - Check bot latency and uptime',
           '`/help` - Show this help message',
         ].join('\n'),
       });

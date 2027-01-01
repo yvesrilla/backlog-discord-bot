@@ -331,7 +331,7 @@ async function handleTriageSelect(interaction, { client, db }) {
   );
 }
 
-const DM_ALLOWED_COMMANDS = new Set(['help', 'invite', 'botbug']);
+const DM_ALLOWED_COMMANDS = new Set(['help', 'invite', 'botbug', 'ping']);
 
 async function handleInteraction(interaction, context) {
   if (interaction.isAutocomplete()) {
