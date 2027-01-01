@@ -1,4 +1,4 @@
-const { Client, Events, GatewayIntentBits, MessageFlags } = require('discord.js');
+const { ActivityType, Client, Events, GatewayIntentBits, MessageFlags } = require('discord.js');
 const config = require('./config');
 const { TriageDatabase } = require('./db');
 const { loadCommands } = require('./commands');
@@ -20,7 +20,10 @@ async function main() {
   });
 
   client.once(Events.ClientReady, (readyClient) => {
-    readyClient.user.setPresence({ status: 'idle', activities: [] });
+    readyClient.user.setPresence({
+      status: 'online',
+      activities: [{ name: '/suggest & /bug', type: ActivityType.Listening }],
+    });
     console.log(`Backlog logged in as ${readyClient.user.tag} (${readyClient.guilds.cache.size} guilds)`);
   });
 

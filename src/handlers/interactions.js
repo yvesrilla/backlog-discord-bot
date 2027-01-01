@@ -331,8 +331,13 @@ async function handleTriageSelect(interaction, { client, db }) {
   );
 }
 
+const DM_ALLOWED_COMMANDS = new Set(['help', 'invite', 'botbug']);
+
 async function handleInteraction(interaction, context) {
   if (interaction.isAutocomplete()) {
+    if (!interaction.inGuild()) {
+      return interaction.respond([]);
+    }
     const command = context.commands.get(interaction.commandName);
     if (command?.autocomplete) {
       await command.autocomplete(interaction, context);
@@ -341,6 +346,12 @@ async function handleInteraction(interaction, context) {
   }
 
   if (interaction.isChatInputCommand()) {
+    if (!interaction.inGuild() && !DM_ALLOWED_COMMANDS.has(interaction.commandName)) {
+      return interaction.reply({
+        content: 'Please run this command inside a Discord server.',
+        flags: MessageFlags.Ephemeral,
+      });
+    }
     const command = context.commands.get(interaction.commandName);
     if (!command) return;
     await command.execute(interaction, context);
